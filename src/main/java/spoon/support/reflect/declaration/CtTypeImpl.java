@@ -604,12 +604,20 @@ public abstract class CtTypeImpl<T> extends CtNamedElementImpl implements CtType
 	@Override
 	public <M, C extends CtType<T>> C addMethod(CtMethod<M> method) {
 		if (method != null) {
+			String signature = null;
 			for (CtTypeMember typeMember : new ArrayList<>(typeMembers)) {
 				if (!(typeMember instanceof CtMethod)) {
 					continue;
 				}
 				CtMethod<?> m = (CtMethod<?>) typeMember;
-				if (m.getSignature().equals(method.getSignature())) {
+				// the signature is the name and the parameter types, printing it for all methods is quadratic
+				if (!m.getSimpleName().equals(method.getSimpleName()) || m.getParameters().size() != method.getParameters().size()) {
+					continue;
+				}
+				if (signature == null) {
+					signature = method.getSignature();
+				}
+				if (m.getSignature().equals(signature)) {
 					// replace old method by new one (based on signature and not equality)
 					// we have to do it by hand
 					removeTypeMember(m);
