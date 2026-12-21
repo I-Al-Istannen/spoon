@@ -13,7 +13,6 @@ import spoon.reflect.path.CtRole;
 import spoon.reflect.visitor.chain.CtScannerListener;
 import spoon.reflect.visitor.chain.ScanningMode;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
 
@@ -79,8 +78,8 @@ public class EarlyTerminatingScanner<T> extends CtScanner {
 		}
 		// we use defensive copy so as to be able to change the class while scanning
 		// otherwise one gets a ConcurrentModificationException
-		for (CtElement e : new ArrayList<>(elements)) {
-			scan(role, e);
+		for (Object e : elements.toArray()) {
+			scan(role, (CtElement) e);
 			if (isTerminated()) {
 				return;
 			}
