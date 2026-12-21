@@ -407,6 +407,10 @@ public abstract class CtTypeImpl<T> extends CtNamedElementImpl implements CtType
 				if (typeIsTarget(type)) {
 					return;
 				}
+				if (type != CtTypeImpl.this) {
+					// types inside of other types have those as declaring type, so they are never a match
+					return;
+				}
 				final List<CtTypeMember> typeMembers = new ArrayList<>();
 				for (CtTypeMember typeMember : type.getTypeMembers()) {
 					if (typeMember instanceof CtType || typeMember instanceof CtConstructor || typeMember instanceof CtMethod) {
@@ -414,6 +418,12 @@ public abstract class CtTypeImpl<T> extends CtNamedElementImpl implements CtType
 					}
 				}
 				scan(typeMembers);
+			}
+		}
+		// fast path: a directly declared member type, no need to walk every method body
+		for (CtTypeMember member : typeMembers) {
+			if (member instanceof CtType && ((CtType<?>) member).getSimpleName().equals(name)) {
+				return (N) member;
 			}
 		}
 		NestedTypeScanner scanner = new NestedTypeScanner();
