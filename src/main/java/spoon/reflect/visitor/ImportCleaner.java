@@ -45,6 +45,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -263,6 +264,8 @@ public class ImportCleaner extends ImportAnalyzer<ImportCleaner.Context> {
 		void onCompilationUnitProcessed(CtCompilationUnit compilationUnit) {
 			ModelList<CtImport> existingImports = compilationUnit.getImports();
 			Set<CtImport> computedImports = new HashSet<>(this.computedImports.values());
+			// collected at most once per compilation unit: scanning all declared types per import is quadratic
+			List<CtJavaDoc> javaDocs = null;
 			topfor: for (CtImport oldImport : new ArrayList<>(existingImports)) {
 				if (oldImport.getImportKind() == CtImportKind.MODULE) {
 					// be conservative: do not remove any module imports
@@ -270,22 +273,26 @@ public class ImportCleaner extends ImportAnalyzer<ImportCleaner.Context> {
 				}
 				if (!removeImport(oldImport, computedImports)) {
 					// case: import is required in Javadoc
-					for (CtType type: compilationUnit.getDeclaredTypes()) {
-						for (CtJavaDoc element: type.getElements(new TypeFilter<>(CtJavaDoc.class))) {
-							for (CtJavaDocTag tag: element.getTags()) {
-								// case @throws
-								if (oldImport.getReference() != null && oldImport.getReference().getSimpleName().equals(tag.getParam())) {
-									continue topfor;
+					if (javaDocs == null) {
+						javaDocs = new ArrayList<>();
+						for (CtType type: compilationUnit.getDeclaredTypes()) {
+							javaDocs.addAll(type.getElements(new TypeFilter<>(CtJavaDoc.class)));
+						}
+					}
+					for (CtJavaDoc element: javaDocs) {
+						for (CtJavaDocTag tag: element.getTags()) {
+							// case @throws
+							if (oldImport.getReference() != null && oldImport.getReference().getSimpleName().equals(tag.getParam())) {
+								continue topfor;
 
-								}
 							}
-							for (JavadocDescriptionElement part : ((CtJavaDoc) element).getJavadocElements()) {
-								// case {@link Foo}
-								if (part instanceof JavadocInlineTag) {
-									String content = ((JavadocInlineTag) part).getContent();
-									if (oldImport.getReference() != null && oldImport.getReference().getSimpleName().equals(content)) {
-										continue topfor;
-									}
+						}
+						for (JavadocDescriptionElement part : element.getJavadocElements()) {
+							// case {@link Foo}
+							if (part instanceof JavadocInlineTag) {
+								String content = ((JavadocInlineTag) part).getContent();
+								if (oldImport.getReference() != null && oldImport.getReference().getSimpleName().equals(content)) {
+									continue topfor;
 								}
 							}
 						}
