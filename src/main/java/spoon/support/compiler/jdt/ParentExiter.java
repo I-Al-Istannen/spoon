@@ -101,6 +101,7 @@ import spoon.reflect.declaration.CtReceiverParameter;
 import spoon.reflect.declaration.CtRecord;
 import spoon.reflect.declaration.CtRecordComponent;
 import spoon.reflect.declaration.CtType;
+import spoon.reflect.declaration.CtTypeMember;
 import spoon.reflect.declaration.CtTypeParameter;
 import spoon.reflect.declaration.CtTypedElement;
 import spoon.reflect.declaration.CtVariable;
@@ -245,8 +246,12 @@ public class ParentExiter extends CtInheritanceScanner {
 	@Override
 	public <T> void scanCtType(CtType<T> type) {
 		if (child instanceof CtType && !(child instanceof CtTypeParameter)) {
-			if (type.getTypeMembers().contains(child)) {
-				type.removeTypeMember((CtType) child);
+			// by identity: List#contains uses the deep equals of every member
+			for (CtTypeMember member : type.getTypeMembers()) {
+				if (member == child) {
+					type.removeTypeMember((CtType) child);
+					break;
+				}
 			}
 			type.addNestedType((CtType<?>) child);
 			return;
@@ -1028,7 +1033,9 @@ public class ParentExiter extends CtInheritanceScanner {
 	public void visitCtPackage(CtPackage ctPackage) {
 		if (child instanceof CtType) {
 			CtType<?> type = (CtType<?>) child;
-			if (ctPackage.getTypes().contains(type)) {
+			// getTypes() copies all types of the package, which is quadratic when adding all of them
+			CtType<?> existing = ctPackage.getType(type.getSimpleName());
+			if (existing != null && existing.equals(type)) {
 				ctPackage.removeType(type);
 			}
 			ctPackage.addType(type);
