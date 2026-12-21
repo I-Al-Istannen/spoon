@@ -91,7 +91,8 @@ public final class Refactoring {
 		final List<CtExecutableReference<?>> references = Query.getElements(method.getFactory(), new TypeFilter<>(CtExecutableReference.class) {
 			@Override
 			public boolean matches(CtExecutableReference<?> reference) {
-				return reference.getDeclaration() == method;
+				// resolving the declaration is expensive, the name excludes nearly all references
+				return reference.getSimpleName().equals(method.getSimpleName()) && reference.getDeclaration() == method;
 			}
 		});
 
