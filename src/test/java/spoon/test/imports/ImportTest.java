@@ -1939,5 +1939,35 @@ public class ImportTest {
 			.matches(it -> it.getReference().getSimpleName().equals("java.base")
 		);
 	}
-}
 
+	@Test
+	void testStaticImportOfMemberTypeResolvesButNotOfLocalType() {
+		// contract: a static import can only name a member type, never a local type.
+		// JDTImportBuilder therefore only looks at the member types of the imported class instead of
+		// scanning all method bodies for local types (which is slow and can never match here).
+		Launcher launcher = new Launcher();
+		launcher.getEnvironment().setNoClasspath(true);
+		launcher.addInputResource(new VirtualFile(
+				"package p;\n"
+				+ "public class Holder {\n"
+				+ "  public static class Member {}\n"
+				+ "  void method() { class Local {} }\n"
+				+ "}\n", "p/Holder.java"));
+		launcher.addInputResource(new VirtualFile(
+				"package p;\n"
+				+ "import static p.Holder.Member;\n"
+				+ "import static p.Holder.Local;\n"
+				+ "public class User {}\n", "p/User.java"));
+		CtModel model = launcher.buildModel();
+
+		List<CtImport> imports = model.getAllTypes().stream()
+				.filter(t -> t.getSimpleName().equals("User"))
+				.findFirst().orElseThrow()
+				.getFactory().CompilationUnit().getOrCreate("p/User.java").getImports();
+
+		assertTrue(imports.stream().anyMatch(it -> it.getImportKind() == CtImportKind.TYPE
+				&& it.getReference().getSimpleName().equals("Member")), "member type must be imported");
+		assertTrue(imports.stream().noneMatch(it -> it.getImportKind() == CtImportKind.TYPE
+				&& it.getReference().getSimpleName().endsWith("Local")), "local type must not be imported");
+	}
+}

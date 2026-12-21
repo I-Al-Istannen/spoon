@@ -19,6 +19,7 @@ import spoon.reflect.declaration.CtModule;
 import spoon.reflect.declaration.CtNamedElement;
 import spoon.reflect.declaration.CtPackage;
 import spoon.reflect.declaration.CtType;
+import spoon.reflect.declaration.CtTypeMember;
 import spoon.reflect.factory.Factory;
 import spoon.reflect.reference.CtModuleReference;
 import spoon.reflect.reference.CtReference;
@@ -119,9 +120,13 @@ class JDTImportBuilder {
 							this.imports.add(createImportWithPosition(methodOrFieldOrType.getReference(), importRef));
 						}
 
-						methodOrFieldOrType = klass.getNestedType(methodOrFieldOrTypeName);
-						if (methodOrFieldOrType != null) {
-							this.imports.add(createImportWithPosition(methodOrFieldOrType.getReference(), importRef));
+						// a static import can only name a member type. CtType#getNestedType scans all method bodies for
+						// local types when there is no member of that name, which is nearly always the case here.
+						for (CtTypeMember member : klass.getTypeMembers()) {
+							if (member instanceof CtType<?> memberType && memberType.getSimpleName().equals(methodOrFieldOrTypeName)) {
+								this.imports.add(createImportWithPosition(memberType.getReference(), importRef));
+								break;
+							}
 						}
 					}
 				} else {
