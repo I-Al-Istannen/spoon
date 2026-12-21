@@ -15,7 +15,9 @@ import spoon.support.Level;
 import spoon.testing.utils.ProcessorUtils;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -33,18 +35,30 @@ public abstract class AbstractProcessor<E extends CtElement> implements Processo
 	 */
 	@SuppressWarnings("unchecked")
 	public AbstractProcessor() {
-		for (Method m : getClass().getMethods()) {
-			if ("process".equals(m.getName()) && (m.getParameterTypes().length == 1)) {
-				Class<?> c = m.getParameterTypes()[0];
-				if (CtElement.class != c) {
-					addProcessedElementType((Class<E>) c);
-				}
-			}
+		// Class#getMethods() copies all methods on every call and processors are created very often (e.g. for every toString())
+		for (Class<?> c : PROCESSED_TYPES.get(getClass())) {
+			addProcessedElementType((Class<E>) c);
 		}
 		if (processedElementTypes.isEmpty()) {
 			addProcessedElementType(CtElement.class);
 		}
 	}
+
+	private static final ClassValue<List<Class<?>>> PROCESSED_TYPES = new ClassValue<>() {
+		@Override
+		protected List<Class<?>> computeValue(Class<?> type) {
+			List<Class<?>> types = new ArrayList<>();
+			for (Method m : type.getMethods()) {
+				if ("process".equals(m.getName()) && (m.getParameterTypes().length == 1)) {
+					Class<?> c = m.getParameterTypes()[0];
+					if (CtElement.class != c) {
+						types.add(c);
+					}
+				}
+			}
+			return types;
+		}
+	};
 
 	/**
 	 * Adds a processed element type. This method is typically invoked in
